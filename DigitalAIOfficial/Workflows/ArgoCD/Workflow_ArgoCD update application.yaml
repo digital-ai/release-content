@@ -26,6 +26,7 @@ spec:
             type: xlrelease.UserInputTask
             description: "Git input fields. You can change the repository, path and branch."
             variables:
+              - argoRepositoryType
               - gitRepo
               - path
               - revision
@@ -88,6 +89,7 @@ spec:
             variableMapping:
               skipValidation: "${skipSchemaValidation}"
               server: "${argoCDApiServer}"
+              repoType: "${argoRepositoryType}"
               replace: "${replace}"
               autoSync: "${autoSync}"
               autoCreateNamespace: "${autoCreateNamespace}"
@@ -260,6 +262,17 @@ spec:
         showOnReleaseStart: false
         label: Replace
         description: "Caution: Uses kubectl replace/create commands"
+      - type: xlrelease.StringVariable
+        key: argoRepositoryType
+        showOnReleaseStart: false
+        label: Argo Repository Type
+        description: Type of Application repository
+        valueProvider:
+          type: xlrelease.ListOfStringValueProviderConfiguration
+          values:
+            - git
+            - helm
+        value: git
     disableNotifications: true
     author: Digital.ai
     logo:
