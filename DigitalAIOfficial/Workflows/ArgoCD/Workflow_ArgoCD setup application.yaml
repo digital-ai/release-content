@@ -213,6 +213,7 @@ spec:
             url: "${gitRepo}"
             path: "${path}"
             revision: "${revision}"
+            cluster: "${clusterUrl}"
             namespace: "${namespace}"
           - name: Create ArgoCD Helm application
             type: argocd.CreateApplication
@@ -247,6 +248,7 @@ spec:
             path: "${path}"
             chart: "${path}"
             revision: "${revision}"
+            cluster: "${clusterUrl}"
             namespace: "${namespace}"
         color: "#3d6c9e"
       - phase: Get application status
