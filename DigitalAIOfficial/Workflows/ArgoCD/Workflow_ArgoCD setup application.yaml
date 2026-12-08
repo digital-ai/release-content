@@ -160,6 +160,9 @@ spec:
               insecureIgnoreHostKey: "${insecureIgnoreHostKey}"
               inheritedCreds: "${inheritedCreds}"
               enableOCI: "${enableOCI}"
+              sshPrivateKey: "${sshPrivateKey}"
+              tlsClientCertData: "${tlsData}"
+              tlsClientCertKey: "${tlsKey}"
             capabilities:
               - remote
             repo: "${gitRepo}"
@@ -171,9 +174,6 @@ spec:
             githubAppPrivateKey: "${gitAppPrivateKey}"
             project: "${project}"
             proxy: "${proxy}"
-            sshPrivateKey: "${sshPrivateKey}"
-            tlsClientCertData: "${tlsData}"
-            tlsClientCertKey: "${tlsKey}"
           - name: ArgoCD application configuration input
             type: xlrelease.UserInputTask
             description: Labels & sync policies.
@@ -564,21 +564,21 @@ spec:
         showOnReleaseStart: false
         label: Proxy
         description: Proxy
-      - type: xlrelease.StringVariable
+      - type: xlrelease.PasswordStringVariable
         key: sshPrivateKey
         requiresValue: false
         showOnReleaseStart: false
         label: Ssh Private Key
         description: Ssh Private Key
         multiline: true
-      - type: xlrelease.StringVariable
+      - type: xlrelease.PasswordStringVariable
         key: tlsData
         requiresValue: false
         showOnReleaseStart: false
         label: Tls Client Cert Data
         description: Tls Client Cert Data
         multiline: true
-      - type: xlrelease.StringVariable
+      - type: xlrelease.PasswordStringVariable
         key: tlsKey
         requiresValue: false
         showOnReleaseStart: false
