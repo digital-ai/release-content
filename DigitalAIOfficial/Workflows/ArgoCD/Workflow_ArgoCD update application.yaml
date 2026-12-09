@@ -24,12 +24,14 @@ spec:
               - projectName
           - name: Git repository input
             type: xlrelease.UserInputTask
-            description: "Git input fields. You can change the repository, path and branch."
+            description: "Source input fields. You can change the repository, path and branch, or provide Sources (YAML) to override single-source configuration for multi-source applications."
             variables:
+              - argoRepositoryType
               - gitRepo
               - path
               - revision
               - chart
+              - sourcesYaml
           - name: Application information input
             type: xlrelease.UserInputTask
             description: Labels & sync policies.
@@ -88,6 +90,7 @@ spec:
             variableMapping:
               skipValidation: "${skipSchemaValidation}"
               server: "${argoCDApiServer}"
+              repoType: "${argoRepositoryType}"
               replace: "${replace}"
               autoSync: "${autoSync}"
               autoCreateNamespace: "${autoCreateNamespace}"
@@ -104,6 +107,7 @@ spec:
             path: "${path}"
             chart: "${chart}"
             revision: "${revision}"
+            sourcesYaml: "${sourcesYaml}"
             cluster: "${clusterUrl}"
             namespace: "${namespace}"
         color: "#3d6c9e"
@@ -142,18 +146,21 @@ spec:
           exists: "false"
       - type: xlrelease.StringVariable
         key: gitRepo
+        requiresValue: false
         showOnReleaseStart: false
         label: Git Repo
         description: The URL of the Git repository where the application's manifests are
           stored.
       - type: xlrelease.StringVariable
         key: path
+        requiresValue: false
         showOnReleaseStart: false
         label: Path
         description: The directory or path in the Git repository where the application's
           manifests are located.
       - type: xlrelease.StringVariable
         key: revision
+        requiresValue: false
         showOnReleaseStart: false
         label: Revision
         description: The revision or branch in the Git repository to use for this application.
@@ -165,6 +172,13 @@ spec:
         showOnReleaseStart: false
         label: Helm chart
         description: Helm chart name
+      - type: xlrelease.StringVariable
+        key: sourcesYaml
+        requiresValue: false
+        showOnReleaseStart: false
+        label: Sources (YAML)
+        description: YAML array of application sources for multi-source applications. When provided, overrides the single source fields above.
+        multiline: true
       - type: xlrelease.StringVariable
         key: clusterUrl
         showOnReleaseStart: false
@@ -260,6 +274,17 @@ spec:
         showOnReleaseStart: false
         label: Replace
         description: "Caution: Uses kubectl replace/create commands"
+      - type: xlrelease.StringVariable
+        key: argoRepositoryType
+        showOnReleaseStart: false
+        label: Argo Repository Type
+        description: Type of Application repository
+        valueProvider:
+          type: xlrelease.ListOfStringValueProviderConfiguration
+          values:
+            - git
+            - helm
+        value: git
     disableNotifications: true
     author: Digital.ai
     logo:
