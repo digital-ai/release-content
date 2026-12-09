@@ -24,6 +24,7 @@ spec:
               - gitRepo
               - path
               - revision
+              - sourcesYaml
               - clusterUrl
           - name: Check if application exists
             type: argocd.CheckIfApplicationExists
@@ -41,6 +42,7 @@ spec:
             gitRepo: "${gitRepo}"
             path: "${path}"
             branch: "${revision}"
+            sourcesYaml: "${sourcesYaml}"
             clusterUrl: "${clusterUrl}"
         color: "#3d6c9e"
       - phase: Check if namespace exists
@@ -101,9 +103,8 @@ spec:
             type: xlrelease.UserInputTask
             description: Please enter the required information below.
             precondition: |-
-              import json
-              
-              if releaseVariables["repoAccess"] == "private":
+              sources_yaml = (releaseVariables["sourcesYaml"] or "").strip()
+              if not sources_yaml and releaseVariables["repoAccess"] == "private":
                 result = True
               else:
                 result = False
@@ -137,15 +138,19 @@ spec:
             type: argocd.CreateRepository
             precondition: |-
               import json
-              repositoriesRelease = releaseVariables["repositoryListResponse"]["repositories"]
-              repositories = json.loads(repositoriesRelease)
-              
-              result = True
-              if (repositories == None):
-                result = True
+              sources_yaml = (releaseVariables["sourcesYaml"] or "").strip()
+              if sources_yaml:
+                result = False
               else:
-                target_repo = releaseVariables["gitRepo"]
-                result = not (any(repo['repo'] == target_repo for repo in repositories))
+                repositoriesRelease = releaseVariables["repositoryListResponse"]["repositories"]
+                repositories = json.loads(repositoriesRelease)
+                
+                result = True
+                if (repositories == None):
+                  result = True
+                else:
+                  target_repo = releaseVariables["gitRepo"]
+                  result = not (any(repo['repo'] == target_repo for repo in repositories))
             variableMapping:
               enableLfs: "${enableLfs}"
               server: "${argoCDApiServer}"
@@ -155,6 +160,9 @@ spec:
               insecureIgnoreHostKey: "${insecureIgnoreHostKey}"
               inheritedCreds: "${inheritedCreds}"
               enableOCI: "${enableOCI}"
+              sshPrivateKey: "${sshPrivateKey}"
+              tlsClientCertData: "${tlsData}"
+              tlsClientCertKey: "${tlsKey}"
             capabilities:
               - remote
             repo: "${gitRepo}"
@@ -166,9 +174,6 @@ spec:
             githubAppPrivateKey: "${gitAppPrivateKey}"
             project: "${project}"
             proxy: "${proxy}"
-            sshPrivateKey: "${sshPrivateKey}"
-            tlsClientCertData: "${tlsData}"
-            tlsClientCertKey: "${tlsKey}"
           - name: ArgoCD application configuration input
             type: xlrelease.UserInputTask
             description: Labels & sync policies.
@@ -186,11 +191,10 @@ spec:
             description: "Deploys ArgoCD application with given information about application\
         \ name, project, git repo, path and branch."
             precondition: |-
-              import json
-              
+              sources_yaml = (releaseVariables["sourcesYaml"] or "").strip()
               repositoryType = releaseVariables["argoRepositoryType"]
               
-              if (repositoryType == "git"):
+              if (not sources_yaml and repositoryType == "git"):
                 result = True
               else:
                 result = False
@@ -213,17 +217,17 @@ spec:
             url: "${gitRepo}"
             path: "${path}"
             revision: "${revision}"
+            cluster: "${clusterUrl}"
             namespace: "${namespace}"
           - name: Create ArgoCD Helm application
             type: argocd.CreateApplication
             description: "Deploys ArgoCD application with given information about application\
         \ name, project, git repo, path and branch."
             precondition: |-
-              import json
-              
+              sources_yaml = (releaseVariables["sourcesYaml"] or "").strip()
               repositoryType = releaseVariables["argoRepositoryType"]
               
-              if (repositoryType == "helm"):
+              if (not sources_yaml and repositoryType == "helm"):
                 result = True
               else:
                 result = False
@@ -247,6 +251,30 @@ spec:
             path: "${path}"
             chart: "${path}"
             revision: "${revision}"
+            cluster: "${clusterUrl}"
+            namespace: "${namespace}"
+          - name: Create ArgoCD multi-source application
+            type: argocd.CreateApplication
+            description: "Deploys ArgoCD multi-source application using the provided Sources (YAML) configuration."
+            precondition: |-
+              result = bool((releaseVariables["sourcesYaml"] or "").strip())
+            variableMapping:
+              skipValidation: "${skipSchemaValidation}"
+              server: "${argoCDApiServer}"
+              replace: "${replace}"
+              autoSync: "${autoSync}"
+              autoCreateNamespace: "${autoCreateNamespace}"
+              pruneLast: "${pruneLast}"
+              prunePropagationPolicy: "${prunePropagationPolicy}"
+              pruneResources: "${prune}"
+              selfHeal: "${selfHeal}"
+              applyOutOfSyncOnly: "${applyOutOfSyncOnly}"
+            capabilities:
+              - remote
+            appName: "${applicationName}"
+            project: "${projectName}"
+            sourcesYaml: "${sourcesYaml}"
+            cluster: "${clusterUrl}"
             namespace: "${namespace}"
         color: "#3d6c9e"
       - phase: Get application status
@@ -366,21 +394,31 @@ spec:
           exists: "false"
       - type: xlrelease.StringVariable
         key: gitRepo
+        requiresValue: false
         showOnReleaseStart: false
         label: Git Repo
         description: Git repository from where application configuration will be fetched
       - type: xlrelease.StringVariable
         key: path
+        requiresValue: false
         showOnReleaseStart: false
         label: Path or Chart
         description: Path inside git repository where configuration is located or name of chart in helm repository
       - type: xlrelease.StringVariable
         key: revision
+        requiresValue: false
         showOnReleaseStart: false
         label: Revision
         description: "Git - can be commit, tag, or branch. Helm - a semver tag for the\
       \ Chart's version"
         value: HEAD
+      - type: xlrelease.StringVariable
+        key: sourcesYaml
+        requiresValue: false
+        showOnReleaseStart: false
+        label: Sources (YAML)
+        description: YAML array of application sources for multi-source applications. When provided, overrides the single source fields above.
+        multiline: true
       - type: xlrelease.StringVariable
         key: clusterUrl
         showOnReleaseStart: false
@@ -526,21 +564,21 @@ spec:
         showOnReleaseStart: false
         label: Proxy
         description: Proxy
-      - type: xlrelease.StringVariable
+      - type: xlrelease.PasswordStringVariable
         key: sshPrivateKey
         requiresValue: false
         showOnReleaseStart: false
         label: Ssh Private Key
         description: Ssh Private Key
         multiline: true
-      - type: xlrelease.StringVariable
+      - type: xlrelease.PasswordStringVariable
         key: tlsData
         requiresValue: false
         showOnReleaseStart: false
         label: Tls Client Cert Data
         description: Tls Client Cert Data
         multiline: true
-      - type: xlrelease.StringVariable
+      - type: xlrelease.PasswordStringVariable
         key: tlsKey
         requiresValue: false
         showOnReleaseStart: false
