@@ -26,5 +26,9 @@
   "release/26.3.x": {
     "releaseVersion": "26.3.0-901.847",
     "xlCliVersion": "26.1.5"
+  },
+  "release/27.1.x": {
+    "releaseVersion": "27.1.0-beta.1215",
+    "xlCliVersion": "26.1.5"
   }
 }
